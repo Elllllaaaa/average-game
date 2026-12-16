@@ -35,8 +35,7 @@ input[type=text],input[type=number]{font:inherit;font-size:16px;padding:10px 12p
 .stage{display:grid;grid-template-columns:minmax(0,1fr) 260px;gap:24px;margin-top:16px}
 @media(max-width:820px){.stage{grid-template-columns:minmax(0,1fr)}}
 .qtext{font-size:clamp(34px,5.5vw,64px);margin:12px 0 24px}
-.reveal{background:var(--card);border-radius:24px;min-height:280px;display:grid;place-items:center;text-align:center;padding:24px;border:3px dashed var(--line);cursor:pointer;transition:transform .2s}
-.reveal:hover{transform:scale(1.01)}
+.reveal{background:var(--card);border-radius:24px;padding:20px 24px;border:3px dashed var(--line);cursor:pointer}
 .reveal.open{border:3px solid var(--pink);cursor:default}
 .avg{font-family:"Black Han Sans",sans-serif;font-size:clamp(90px,16vw,180px);line-height:1;color:var(--pink)}
 .qm{font-family:"Black Han Sans",sans-serif;font-size:140px;line-height:1;color:var(--line)}
@@ -44,9 +43,11 @@ input[type=text],input[type=number]{font:inherit;font-size:16px;padding:10px 12p
 .side canvas,.side img{width:100%;max-width:220px;background:#fff;border-radius:8px;padding:8px}
 .link{font-size:13px;word-break:break-all;color:var(--soft)}
 .count{font-family:"Black Han Sans",sans-serif;font-size:56px;line-height:1}
-.strip{position:relative;height:56px;margin:20px 0 6px;border-bottom:3px solid var(--soft)}
-.dot{position:absolute;bottom:-9px;width:16px;height:16px;border-radius:50%;background:var(--soft);transform:translateX(-50%);opacity:.85}
-.mark{position:absolute;bottom:-3px;width:4px;height:60px;background:var(--pink);transform:translateX(-50%)}
+.avgrow{display:flex;align-items:baseline;gap:16px;flex-wrap:wrap}
+.avg.blur{filter:blur(22px);color:var(--soft);user-select:none}
+.avg{transition:filter .6s}
+#chart{display:block;width:100%;height:260px;margin-top:8px}
+#chart text{fill:var(--soft);font:13px "Gowun Dodum",sans-serif}
 .scale{display:flex;justify-content:space-between;font-size:13px;color:var(--soft)}
 .winners{margin-top:16px;text-align:left}
 .winners li{margin:4px 0}
@@ -94,14 +95,13 @@ input[type=range]{width:100%;height:44px;accent-color:var(--pink)}
     <div>
       <h2 class="qtext" id="qtext"></h2>
       <div class="reveal" id="reveal" role="button" tabindex="0" aria-label="평균 공개하기">
-        <div id="hidden"><div class="qm">?</div><p class="muted">모두 응답하면 클릭해서 평균 공개</p></div>
-        <div id="shown" class="hide" style="width:100%">
-          <div class="muted">전체 평균</div>
-          <div class="avg" id="avg"></div>
-          <div class="strip" id="strip"></div>
-          <div class="scale"><span>1</span><span>50</span><span>100</span></div>
-          <ol class="winners" id="winners"></ol>
+        <div class="avgrow">
+          <span class="muted">전체 평균</span>
+          <span class="avg blur" id="avg">00</span>
+          <span class="muted" id="hint">모두 응답하면 클릭해서 공개</span>
         </div>
+        <svg id="chart" aria-label="점수별 응답 인원 그래프"></svg>
+        <ol class="winners" id="winners"></ol>
       </div>
       <details class="manual">
         <summary>폰 접속이 안 되는 분 점수 직접 넣기</summary>
@@ -137,7 +137,7 @@ input[type=range]{width:100%;height:44px;accent-color:var(--pink)}
     <h2 id="pQText" style="font-size:30px;margin-bottom:16px"></h2>
     <div class="muted">내 점수</div>
     <div class="val" id="pVal">50</div>
-    <input type="range" id="pScore" min="1" max="100" value="50" aria-label="내 점수">
+    <input type="range" id="pScore" min="1" max="100" value="50" aria-label="내 점수"><div class="scale"><span id="lo">1</span><span id="hi">100</span></div>
     <div class="muted" style="margin-top:16px">모두의 평균은 몇 점일까요?</div>
     <div class="val" id="gVal" style="font-size:48px;color:var(--soft)">50</div>
     <input type="range" id="pGuess" min="1" max="100" value="50" aria-label="평균 예측">
@@ -161,7 +161,7 @@ const joinId=params.get('join');
 
 const BANK=[
  ['가볍게 시작하기',['오늘 나의 컨디션은 몇 점?','지금 배고픈 정도는?','오늘 아침 일어나기 얼마나 힘들었나요?','지금 이 순간 집에 가고 싶은 정도는?']],
- ['성향 엿보기',['나는 계획형(100) vs 즉흥형(1)?','아침형 인간(100) vs 올빼미형(1)?','매운 음식을 얼마나 잘 먹나요?','휴일에 집 밖으로 나가고 싶은 정도는?']],
+ ['성향 엿보기',['나는 즉흥형(1) vs 계획형(100)?','올빼미형(1) vs 아침형 인간(100)?','매운 음식을 얼마나 잘 먹나요?','휴일에 집 밖으로 나가고 싶은 정도는?']],
  ['팀·업무 관련',['이번 주 업무 바쁨 지수는?','오늘 회의에 대한 기대감은?','올해 나의 성장 만족도는?','연말 휴가 기대 지수는?']],
  ['웃음 포인트',['지금 내 핸드폰 배터리 잔량은?','올해 산 물건 중 후회 없는 소비 비율은?','나의 길치 정도는?']]
 ];
@@ -207,25 +207,44 @@ function host(){
     $('prev').disabled=round.i===0;
     $('next').textContent=round.i===round.qs.length-1?'마지막 질문':'다음 질문';
     $('next').disabled=round.i===round.qs.length-1;
-    $('hidden').classList.remove('hide');$('shown').classList.add('hide');$('reveal').classList.remove('open');
+    $('avg').textContent='00';$('avg').classList.add('blur');$('hint').classList.remove('hide');$('winners').innerHTML='';$('reveal').classList.remove('open');
     counts();broadcast();
   }
   $('prev').onclick=()=>goTo(round.i-1);
   $('next').onclick=()=>goTo(round.i+1);
 
   const cur=()=>answers[round.i]||(answers[round.i]={});
-  function counts(){$('nAns').textContent=Object.keys(cur()).length;$('nPeople').textContent=Math.max(conns.size,Object.keys(cur()).length);}
+  function counts(){$('nAns').textContent=Object.keys(cur()).length;$('nPeople').textContent=Math.max(conns.size,Object.keys(cur()).length);draw();}
+  // 실시간 선그래프: 가로 = 점수(10점 구간), 세로 = 인원
+  function draw(){
+    const svg=$('chart');if(!round||svg.clientWidth===0)return;
+    const W=svg.clientWidth,H=svg.clientHeight,L=34,R=12,T=14,B=30;
+    const a=Object.values(cur());
+    const bins=Array(10).fill(0);a.forEach(x=>bins[Math.min(9,Math.floor((x.score-1)/10))]++);
+    const top=Math.max(3,...bins);
+    const X=v=>L+(v-1)/99*(W-L-R), Y=n=>H-B-n/top*(H-T-B);
+    const mids=bins.map((_,k)=>k*10+5.5);
+    const step=top<=6?1:Math.ceil(top/5);
+    let g='';
+    for(let n=0;n<=top;n+=step)g+=`<line x1="${L}" x2="${W-R}" y1="${Y(n)}" y2="${Y(n)}" stroke="#2a4f7a"/><text x="${L-8}" y="${Y(n)+4}" text-anchor="end">${n}</text>`;
+    [1,10,20,30,40,50,60,70,80,90,100].forEach(v=>g+=`<text x="${X(v)}" y="${H-8}" text-anchor="middle">${v}</text>`);
+    const pts=mids.map((m,k)=>`${X(m)},${Y(bins[k])}`).join(' ');
+    g+=`<polygon points="${X(mids[0])},${Y(0)} ${pts} ${X(mids[9])},${Y(0)}" fill="#8fd3ff22"/><polyline points="${pts}" fill="none" stroke="#8fd3ff" stroke-width="4" stroke-linejoin="round"/>`;
+    g+=mids.map((m,k)=>`<circle cx="${X(m)}" cy="${Y(bins[k])}" r="${bins[k]?6:3}" fill="#8fd3ff"/>`).join('');
+    if(revealed&&a.length){const avg=a.reduce((s,x)=>s+x.score,0)/a.length;g+=`<line x1="${X(avg)}" x2="${X(avg)}" y1="${T}" y2="${H-B}" stroke="#ff5c8a" stroke-width="4"/>`;}
+    svg.innerHTML=g;
+  }
+  const ro=new ResizeObserver(draw);ro.observe($('chart'));
 
   function doReveal(){
     const a=Object.values(cur());
     if(!a.length||revealed)return;
     revealed=true;
     const avg=a.reduce((s,x)=>s+x.score,0)/a.length;
-    $('avg').textContent=(Math.round(avg*10)/10).toString();
-    $('strip').innerHTML=a.map(x=>`<span class="dot" style="left:${x.score}%" title="${esc(x.name)}: ${x.score}"></span>`).join('')+`<span class="mark" style="left:${avg}%"></span>`;
+    $('avg').textContent=(Math.round(avg*10)/10).toString();$('avg').classList.remove('blur');$('hint').classList.add('hide');draw();
     const g=a.filter(x=>x.guess).map(x=>({...x,d:Math.abs(x.guess-avg)})).sort((p,q)=>p.d-q.d).slice(0,3);
     $('winners').innerHTML=g.length?`<div class="muted" style="margin-bottom:4px">평균에 가장 가깝게 맞힌 사람</div>`+g.map((x,k)=>`<li>${['🥇','🥈','🥉'][k]} <b>${esc(x.name)}</b> · 예측 ${x.guess}점 (차이 ${Math.round(x.d*10)/10})</li>`).join(''):'';
-    $('hidden').classList.add('hide');$('shown').classList.remove('hide');$('reveal').classList.add('open');
+    $('reveal').classList.add('open');
     broadcast();
   }
   $('reveal').onclick=doReveal;
@@ -299,6 +318,9 @@ function player(){
     if(st.i<0)return show('pWait');
     if(st.revealed)return show('pDone');
     show('pQ');$('pQText').textContent=st.q;
+    const m=/(.+?)\(1\)\s*vs\s*(.+?)\(100\)/.exec(st.q||'');
+    $('lo').textContent=m?'1 · '+m[1].replace(/^나는\s*/,'').trim():'1';
+    $('hi').textContent=m?m[2].trim()+' · 100':'100';
   }
   if(typeof Peer==='undefined'){$('pStatus').textContent='인터넷 연결을 확인해 주세요.';return;}
   const peer=new Peer();
