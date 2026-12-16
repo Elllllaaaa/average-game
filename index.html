@@ -9,7 +9,7 @@
 <style>
 :root{--bg:#0a2540;--card:#12345a;--ink:#fff;--soft:#8fd3ff;--pink:#ff5c8a;--line:#2a4f7a}
 *{box-sizing:border-box;min-width:0}
-body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.55 "Gowun Dodum",system-ui,sans-serif;min-height:100vh}
+body{margin:0;word-break:keep-all;overflow-wrap:break-word;background:var(--bg);color:var(--ink);font:17px/1.55 "Gowun Dodum",system-ui,sans-serif;min-height:100vh}
 h1,h2,.big{font-family:"Black Han Sans","Gowun Dodum",sans-serif;font-weight:400;line-height:1.1;margin:0}
 h1{font-size:clamp(32px,5vw,52px)}
 main{max-width:1240px;margin:0 auto;padding:24px 16px 60px}
@@ -43,8 +43,8 @@ input[type=text],input[type=number]{font:inherit;font-size:16px;padding:10px 12p
 .side canvas,.side img{width:100%;max-width:220px;background:#fff;border-radius:8px;padding:8px}
 .link{font-size:13px;word-break:break-all;color:var(--soft)}
 .count{font-family:"Black Han Sans",sans-serif;font-size:56px;line-height:1}
-.avgrow{display:flex;align-items:baseline;gap:16px;flex-wrap:wrap}
-.avg.cover{background:var(--line);color:var(--soft);border-radius:18px;padding:0 .35em;font-size:clamp(70px,11vw,130px);min-width:1.6em;text-align:center}
+.avgrow{display:flex;flex-direction:column;align-items:center;gap:8px;text-align:center}
+.avg.cover{display:flex;align-items:center;justify-content:center;background:var(--line);color:var(--soft);border-radius:18px;font-size:clamp(70px,11vw,130px);width:1.8em;height:1.4em;line-height:1;padding-top:.06em}
 #chart{display:block;width:100%;height:260px;margin-top:8px}
 #chart text{fill:var(--soft);font:13px "Gowun Dodum",sans-serif}
 .scale{display:flex;justify-content:space-between;font-size:13px;color:var(--soft)}
@@ -97,7 +97,6 @@ input[type=range]{width:100%;height:44px;accent-color:var(--pink)}
         <div class="avgrow">
           <span class="muted">전체 평균</span>
           <span class="avg cover" id="avg">?</span>
-          <span class="muted" id="hint">모두 응답하면 클릭해서 공개</span>
         </div>
         <svg id="chart" aria-label="점수별 응답 인원 그래프"></svg>
         <ol class="winners" id="winners"></ol>
@@ -207,7 +206,7 @@ function host(){
     $('prev').disabled=round.i===0;
     $('next').textContent=round.i===round.qs.length-1?'마지막 질문':'다음 질문';
     $('next').disabled=round.i===round.qs.length-1;
-    $('avg').textContent='?';$('avg').classList.add('cover');$('hint').classList.remove('hide');$('winners').innerHTML='';$('reveal').classList.remove('open');
+    $('avg').textContent='?';$('avg').classList.add('cover');$('winners').innerHTML='';$('reveal').classList.remove('open');
     counts();broadcast();
   }
   $('prev').onclick=()=>goTo(round.i-1);
@@ -241,7 +240,7 @@ function host(){
     if(!a.length||revealed)return;
     revealed=true;
     const avg=a.reduce((s,x)=>s+x.score,0)/a.length;
-    $('avg').textContent=(Math.round(avg*10)/10).toString();$('avg').classList.remove('cover');$('hint').classList.add('hide');draw();
+    $('avg').textContent=(Math.round(avg*10)/10).toString();$('avg').classList.remove('cover');draw();
     const g=a.filter(x=>x.guess).map(x=>({...x,d:Math.abs(x.guess-avg)})).sort((p,q)=>p.d-q.d).slice(0,3);
     $('winners').innerHTML=g.length?`<div class="muted" style="margin-bottom:4px">평균에 가장 가깝게 맞힌 사람</div>`+g.map((x,k)=>`<li>${['🥇','🥈','🥉'][k]} <b>${esc(x.name)}</b> · 예측 ${x.guess}점 (차이 ${Math.round(x.d*10)/10})</li>`).join(''):'';
     $('reveal').classList.add('open');
