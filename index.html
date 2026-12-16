@@ -1,0 +1,322 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>평균 맞히기</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Gowun+Dodum&family=Black+Han+Sans&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#0a2540;--card:#12345a;--ink:#fff;--soft:#8fd3ff;--pink:#ff5c8a;--line:#2a4f7a}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.55 "Gowun Dodum",system-ui,sans-serif;min-height:100vh}
+h1,h2,.big{font-family:"Black Han Sans","Gowun Dodum",sans-serif;font-weight:400;line-height:1.1;margin:0}
+h1{font-size:clamp(32px,5vw,52px)}
+main{max-width:1240px;margin:0 auto;padding:24px 16px 60px}
+.hide{display:none!important}
+button{font:inherit;cursor:pointer;border:0;border-radius:12px;padding:12px 20px;min-height:44px;background:var(--soft);color:var(--bg);font-weight:700}
+button.ghost{background:transparent;color:var(--soft);border:2px solid var(--soft)}
+button.pink{background:var(--pink);color:#fff}
+button:disabled{opacity:.4;cursor:default}
+button:focus-visible,input:focus-visible{outline:3px solid var(--pink);outline-offset:2px}
+input[type=text],input[type=number]{font:inherit;font-size:16px;padding:10px 12px;border-radius:10px;border:2px solid var(--line);background:#fff;color:#0a2540;min-height:44px}
+.muted{color:var(--soft)}
+.row{display:flex;flex-wrap:wrap;gap:12px;align-items:center}
+/* setup */
+.groups{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:16px;margin:20px 0}
+.group{background:var(--card);border-radius:16px;padding:16px}
+.group h2{font-size:22px;margin-bottom:8px;color:var(--soft)}
+.q{display:flex;gap:10px;align-items:flex-start;padding:8px 4px;border-radius:8px;cursor:pointer}
+.q:hover{background:#ffffff12}
+.q input{width:22px;height:22px;margin-top:3px;accent-color:var(--pink);flex:none}
+.q .x{margin-left:auto;background:none;color:var(--soft);padding:0 6px;min-height:0}
+.bar{position:sticky;bottom:0;background:var(--bg);border-top:2px solid var(--line);padding:14px 0;margin-top:10px}
+/* stage */
+.stage{display:grid;grid-template-columns:minmax(0,1fr) 260px;gap:24px;margin-top:16px}
+@media(max-width:820px){.stage{grid-template-columns:minmax(0,1fr)}}
+.qtext{font-size:clamp(34px,5.5vw,64px);margin:12px 0 24px}
+.reveal{background:var(--card);border-radius:24px;min-height:280px;display:grid;place-items:center;text-align:center;padding:24px;border:3px dashed var(--line);cursor:pointer;transition:transform .2s}
+.reveal:hover{transform:scale(1.01)}
+.reveal.open{border:3px solid var(--pink);cursor:default}
+.avg{font-family:"Black Han Sans",sans-serif;font-size:clamp(90px,16vw,180px);line-height:1;color:var(--pink)}
+.qm{font-family:"Black Han Sans",sans-serif;font-size:140px;line-height:1;color:var(--line)}
+.side{background:var(--card);border-radius:16px;padding:16px;text-align:center}
+.side canvas,.side img{width:100%;max-width:220px;background:#fff;border-radius:8px;padding:8px}
+.link{font-size:13px;word-break:break-all;color:var(--soft)}
+.count{font-family:"Black Han Sans",sans-serif;font-size:56px;line-height:1}
+.strip{position:relative;height:56px;margin:20px 0 6px;border-bottom:3px solid var(--soft)}
+.dot{position:absolute;bottom:-9px;width:16px;height:16px;border-radius:50%;background:var(--soft);transform:translateX(-50%);opacity:.85}
+.mark{position:absolute;bottom:-3px;width:4px;height:60px;background:var(--pink);transform:translateX(-50%)}
+.scale{display:flex;justify-content:space-between;font-size:13px;color:var(--soft)}
+.winners{margin-top:16px;text-align:left}
+.winners li{margin:4px 0}
+.prog{font-size:14px;color:var(--soft)}
+/* participant */
+.phone{max-width:480px;margin:0 auto}
+.card{background:var(--card);border-radius:20px;padding:20px;margin-top:16px}
+input[type=range]{width:100%;height:44px;accent-color:var(--pink)}
+.val{font-family:"Black Han Sans",sans-serif;font-size:72px;text-align:center;color:var(--pink);line-height:1}
+.manual{margin-top:16px;font-size:14px}
+.manual summary{cursor:pointer;color:var(--soft)}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<main>
+
+<!-- 진행자: 질문 고르기 -->
+<section id="setup" class="hide">
+  <h1>평균 맞히기</h1>
+  <p class="muted">오늘 쓸 질문을 고르세요. 고른 순서대로 진행돼요. 모두 1~100점으로 답해요.</p>
+  <div class="row">
+    <input type="text" id="newQ" placeholder="직접 질문 추가하기" style="flex:1 1 260px">
+    <button id="addQ" class="ghost">추가</button>
+  </div>
+  <div class="groups" id="groups"></div>
+  <div class="bar row">
+    <span id="selInfo">0개 선택</span>
+    <button id="clearSel" class="ghost">선택 해제</button>
+    <button id="start" class="pink" disabled style="margin-left:auto">이 질문들로 시작</button>
+  </div>
+</section>
+
+<!-- 진행자: 발표 화면 -->
+<section id="stage" class="hide">
+  <div class="row">
+    <span class="prog" id="prog"></span>
+    <span style="margin-left:auto" class="row">
+      <button class="ghost" id="prev">이전</button>
+      <button class="ghost" id="next">다음 질문</button>
+      <button class="ghost" id="back">질문 다시 고르기</button>
+    </span>
+  </div>
+  <div class="stage">
+    <div>
+      <h2 class="qtext" id="qtext"></h2>
+      <div class="reveal" id="reveal" role="button" tabindex="0" aria-label="평균 공개하기">
+        <div id="hidden"><div class="qm">?</div><p class="muted">모두 응답하면 클릭해서 평균 공개</p></div>
+        <div id="shown" class="hide" style="width:100%">
+          <div class="muted">전체 평균</div>
+          <div class="avg" id="avg"></div>
+          <div class="strip" id="strip"></div>
+          <div class="scale"><span>1</span><span>50</span><span>100</span></div>
+          <ol class="winners" id="winners"></ol>
+        </div>
+      </div>
+      <details class="manual">
+        <summary>폰 접속이 안 되는 분 점수 직접 넣기</summary>
+        <div class="row" style="margin-top:8px">
+          <input type="text" id="mName" placeholder="이름" style="width:120px">
+          <input type="number" id="mScore" min="1" max="100" placeholder="점수" style="width:100px">
+          <input type="number" id="mGuess" min="1" max="100" placeholder="평균 예측(선택)" style="width:150px">
+          <button id="mAdd" class="ghost">넣기</button>
+        </div>
+      </details>
+    </div>
+    <aside class="side">
+      <div class="muted">폰으로 참여하기</div>
+      <div id="qr" style="margin:10px 0"></div>
+      <div class="link" id="joinLink"></div>
+      <div id="netWarn" class="link" style="color:var(--pink);margin-top:8px"></div>
+      <div style="margin-top:18px" class="muted">응답</div>
+      <div class="count"><span id="nAns">0</span><span style="font-size:28px"> / <span id="nPeople">0</span>명</span></div>
+    </aside>
+  </div>
+</section>
+
+<!-- 참여자 화면 -->
+<section id="player" class="hide phone">
+  <h1>평균 맞히기</h1>
+  <p class="muted" id="pStatus">연결 중…</p>
+  <div class="card" id="pName">
+    <label for="nick">닉네임</label>
+    <div class="row" style="margin-top:8px"><input type="text" id="nick" maxlength="12" style="flex:1"><button id="nickOk">입장</button></div>
+  </div>
+  <div class="card hide" id="pWait"><h2 style="font-size:28px">진행자가 질문을 열 때까지 기다려 주세요</h2></div>
+  <div class="card hide" id="pQ">
+    <h2 id="pQText" style="font-size:30px;margin-bottom:16px"></h2>
+    <div class="muted">내 점수</div>
+    <div class="val" id="pVal">50</div>
+    <input type="range" id="pScore" min="1" max="100" value="50" aria-label="내 점수">
+    <div class="muted" style="margin-top:16px">모두의 평균은 몇 점일까요?</div>
+    <div class="val" id="gVal" style="font-size:48px;color:var(--soft)">50</div>
+    <input type="range" id="pGuess" min="1" max="100" value="50" aria-label="평균 예측">
+    <button id="pSend" class="pink" style="width:100%;margin-top:16px">제출</button>
+    <p class="muted hide" id="pSent" style="text-align:center">제출했어요. 다른 사람들을 기다리는 중… (공개 전까지 수정 가능)</p>
+  </div>
+  <div class="card hide" id="pDone"><h2 style="font-size:28px">평균이 공개됐어요!</h2><p>발표 화면을 봐주세요.</p></div>
+</section>
+
+</main>
+<script src="https://unpkg.com/peerjs@1.5.5/dist/peerjs.min.js"></script>
+<script src="https://unpkg.com/qrcode-generator@1.4.4/qrcode.js"></script>
+<script>
+{
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const store={get(k,d){try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch{}}};
+const clamp=n=>Math.min(100,Math.max(1,Math.round(+n||0)));
+const params=new URLSearchParams(location.search);
+const joinId=params.get('join');
+
+const BANK=[
+ ['가볍게 시작하기',['오늘 나의 컨디션은 몇 점?','지금 배고픈 정도는?','오늘 아침 일어나기 얼마나 힘들었나요?','지금 이 순간 집에 가고 싶은 정도는?']],
+ ['성향 엿보기',['나는 계획형(100) vs 즉흥형(1)?','아침형 인간(100) vs 올빼미형(1)?','매운 음식을 얼마나 잘 먹나요?','휴일에 집 밖으로 나가고 싶은 정도는?']],
+ ['팀·업무 관련',['이번 주 업무 바쁨 지수는?','오늘 회의에 대한 기대감은?','올해 나의 성장 만족도는?','연말 휴가 기대 지수는?']],
+ ['웃음 포인트',['지금 내 핸드폰 배터리 잔량은?','올해 산 물건 중 후회 없는 소비 비율은?','나의 길치 정도는?']]
+];
+
+if(joinId) player(); else host();
+
+/* ============ 진행자 ============ */
+function host(){
+  let custom=store.get('avg.custom',[]);
+  let picked=store.get('avg.picked',[]);
+  let round=store.get('avg.round',null); // {qs:[], i:0}
+  const answers={}; // qIndex -> {key:{name,score,guess}}
+  const conns=new Map(); // peer -> {conn,name}
+  let revealed=false, peer=null;
+
+  function renderSetup(){
+    const groups=[...BANK,['직접 추가한 질문',custom]].filter(g=>g[1].length);
+    $('groups').innerHTML=groups.map(([t,qs])=>`<div class="group"><h2>${esc(t)}</h2>${qs.map(q=>{
+      const n=picked.indexOf(q);
+      return `<label class="q"><input type="checkbox" data-q="${esc(q)}" ${n>=0?'checked':''}><span>${n>=0?`<b style="color:var(--pink)">${n+1}.</b> `:''}${esc(q)}</span>${t==='직접 추가한 질문'?`<button class="x" data-del="${esc(q)}" aria-label="삭제">×</button>`:''}</label>`}).join('')}</div>`).join('');
+    $('selInfo').textContent=`${picked.length}개 선택`;
+    $('start').disabled=!picked.length;
+    store.set('avg.picked',picked);store.set('avg.custom',custom);
+  }
+  $('groups').addEventListener('change',e=>{const q=e.target.dataset.q;if(q==null)return;
+    picked=e.target.checked?[...picked,q]:picked.filter(x=>x!==q);renderSetup();});
+  $('groups').addEventListener('click',e=>{const d=e.target.dataset.del;if(d==null)return;e.preventDefault();
+    custom=custom.filter(x=>x!==d);picked=picked.filter(x=>x!==d);renderSetup();});
+  const add=()=>{const v=$('newQ').value.trim();if(!v)return;if(!custom.includes(v))custom.push(v);if(!picked.includes(v))picked.push(v);$('newQ').value='';renderSetup();};
+  $('addQ').onclick=add;$('newQ').onkeydown=e=>{if(e.key==='Enter')add()};
+  $('clearSel').onclick=()=>{picked=[];renderSetup()};
+  $('start').onclick=()=>{round={qs:[...picked],i:0};store.set('avg.round',round);showStage();};
+  $('back').onclick=()=>{round=null;store.set('avg.round',null);showSetup();};
+
+  function showSetup(){$('stage').classList.add('hide');$('setup').classList.remove('hide');renderSetup();broadcast();}
+  function showStage(){$('setup').classList.add('hide');$('stage').classList.remove('hide');startPeer();goTo(round.i);}
+
+  function goTo(i){
+    round.i=Math.max(0,Math.min(round.qs.length-1,i));store.set('avg.round',round);
+    revealed=false;
+    $('prog').textContent=`질문 ${round.i+1} / ${round.qs.length}`;
+    $('qtext').textContent=round.qs[round.i];
+    $('prev').disabled=round.i===0;
+    $('next').textContent=round.i===round.qs.length-1?'마지막 질문':'다음 질문';
+    $('next').disabled=round.i===round.qs.length-1;
+    $('hidden').classList.remove('hide');$('shown').classList.add('hide');$('reveal').classList.remove('open');
+    counts();broadcast();
+  }
+  $('prev').onclick=()=>goTo(round.i-1);
+  $('next').onclick=()=>goTo(round.i+1);
+
+  const cur=()=>answers[round.i]||(answers[round.i]={});
+  function counts(){$('nAns').textContent=Object.keys(cur()).length;$('nPeople').textContent=Math.max(conns.size,Object.keys(cur()).length);}
+
+  function doReveal(){
+    const a=Object.values(cur());
+    if(!a.length||revealed)return;
+    revealed=true;
+    const avg=a.reduce((s,x)=>s+x.score,0)/a.length;
+    $('avg').textContent=(Math.round(avg*10)/10).toString();
+    $('strip').innerHTML=a.map(x=>`<span class="dot" style="left:${x.score}%" title="${esc(x.name)}: ${x.score}"></span>`).join('')+`<span class="mark" style="left:${avg}%"></span>`;
+    const g=a.filter(x=>x.guess).map(x=>({...x,d:Math.abs(x.guess-avg)})).sort((p,q)=>p.d-q.d).slice(0,3);
+    $('winners').innerHTML=g.length?`<div class="muted" style="margin-bottom:4px">평균에 가장 가깝게 맞힌 사람</div>`+g.map((x,k)=>`<li>${['🥇','🥈','🥉'][k]} <b>${esc(x.name)}</b> · 예측 ${x.guess}점 (차이 ${Math.round(x.d*10)/10})</li>`).join(''):'';
+    $('hidden').classList.add('hide');$('shown').classList.remove('hide');$('reveal').classList.add('open');
+    broadcast();
+  }
+  $('reveal').onclick=doReveal;
+  $('reveal').onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();doReveal()}};
+
+  $('mAdd').onclick=()=>{
+    const name=$('mName').value.trim()||'직접입력';const s=+$('mScore').value;if(!s)return;
+    cur()['m-'+Date.now()]={name,score:clamp(s),guess:$('mGuess').value?clamp($('mGuess').value):null};
+    $('mName').value=$('mScore').value=$('mGuess').value='';counts();
+  };
+
+  function state(){return round&&!$('stage').classList.contains('hide')?{type:'state',i:round.i,q:round.qs[round.i],revealed}:{type:'state',i:-1}}
+  function broadcast(){const s=state();for(const {conn} of conns.values())if(conn.open)conn.send(s);}
+
+  function startPeer(){
+    if(peer)return;
+    if(typeof Peer==='undefined'){$('netWarn').textContent='인터넷 연결을 확인해 주세요 (접속 모듈을 불러오지 못했어요).';return;}
+    let id=store.get('avg.hostId',null);
+    if(!id){id='avg-'+Math.random().toString(36).slice(2,10);store.set('avg.hostId',id);}
+    peer=new Peer(id);
+    peer.on('open',pid=>showJoin(pid));
+    peer.on('error',err=>{
+      if(err.type==='unavailable-id'){store.set('avg.hostId',null);peer.destroy();peer=null;setTimeout(startPeer,500);}
+      else $('netWarn').textContent='연결 오류: '+err.type;
+    });
+    peer.on('disconnected',()=>setTimeout(()=>peer&&!peer.destroyed&&peer.reconnect(),2000));
+    peer.on('connection',conn=>{
+      conn.on('open',()=>{conns.set(conn.peer,{conn,name:''});conn.send(state());counts();});
+      conn.on('data',m=>{
+        if(!m||typeof m!=='object')return;
+        const c=conns.get(conn.peer);
+        if(m.type==='hello'&&c){c.name=String(m.name||'').slice(0,12);}
+        if(m.type==='ans'&&round&&m.i===round.i&&!revealed){
+          cur()[m.key||conn.peer]={name:String(m.name||'익명').slice(0,12)||'익명',score:clamp(m.score),guess:m.guess?clamp(m.guess):null};
+          counts();
+        }
+      });
+      conn.on('close',()=>{conns.delete(conn.peer);counts();});
+    });
+  }
+  function showJoin(pid){
+    const base=location.href.split('?')[0].split('#')[0];
+    const url=base+'?join='+encodeURIComponent(pid);
+    $('joinLink').textContent=url;
+    if(location.protocol==='file:')$('netWarn').textContent='지금은 내 컴퓨터에서 연 파일이라 폰에서 이 주소로 들어올 수 없어요. 파일을 웹에 올린 주소로 열어 주세요.';
+    if(typeof qrcode!=='undefined'){const q=qrcode(0,'M');q.addData(url);q.make();$('qr').innerHTML=q.createImgTag(6,8);}
+  }
+
+  if(round&&round.qs&&round.qs.length)showStage();else showSetup();
+}
+
+/* ============ 참여자 ============ */
+function player(){
+  $('player').classList.remove('hide');
+  let key=store.get('avg.pkey',null);if(!key){key='p-'+Math.random().toString(36).slice(2,10);store.set('avg.pkey',key);}
+  let name=store.get('avg.nick',''),conn=null,st={i:-1},sentFor=-1;
+  $('nick').value=name;
+  const show=id=>['pName','pWait','pQ','pDone'].forEach(x=>$(x).classList.toggle('hide',x!==id));
+  if(name)show('pWait');
+  $('nickOk').onclick=()=>{name=$('nick').value.trim().slice(0,12);if(!name)return;store.set('avg.nick',name);if(conn&&conn.open)conn.send({type:'hello',name});render();};
+  $('nick').onkeydown=e=>{if(e.key==='Enter')$('nickOk').click()};
+  $('pScore').oninput=e=>$('pVal').textContent=e.target.value;
+  $('pGuess').oninput=e=>$('gVal').textContent=e.target.value;
+  $('pSend').onclick=()=>{
+    if(!conn||!conn.open){$('pStatus').textContent='연결이 끊겼어요. 다시 연결 중…';return;}
+    conn.send({type:'ans',i:st.i,key,name,score:+$('pScore').value,guess:+$('pGuess').value});
+    sentFor=st.i;$('pSent').classList.remove('hide');$('pSend').textContent='다시 제출(수정)';
+  };
+  function render(){
+    if(!name)return show('pName');
+    if(st.i<0)return show('pWait');
+    if(st.revealed)return show('pDone');
+    show('pQ');$('pQText').textContent=st.q;
+  }
+  if(typeof Peer==='undefined'){$('pStatus').textContent='인터넷 연결을 확인해 주세요.';return;}
+  const peer=new Peer();
+  function connect(){
+    conn=peer.connect(joinId,{reliable:true});
+    conn.on('open',()=>{$('pStatus').textContent='연결됨';if(name)conn.send({type:'hello',name});});
+    conn.on('data',m=>{
+      if(!m||m.type!=='state')return;
+      if(m.i!==st.i){$('pSent').classList.add('hide');$('pSend').textContent='제출';$('pScore').value=$('pGuess').value=50;$('pVal').textContent=$('gVal').textContent='50';}
+      st=m;render();
+    });
+    conn.on('close',()=>{$('pStatus').textContent='연결이 끊겼어요. 다시 연결 중…';setTimeout(connect,2500);});
+  }
+  peer.on('open',connect);
+  peer.on('error',err=>{$('pStatus').textContent=err.type==='peer-unavailable'?'진행자 화면을 찾지 못했어요. 다시 시도 중…':'연결 오류: '+err.type;if(err.type==='peer-unavailable')setTimeout(connect,3000);});
+  render();
+}
+}
+</script>
+</body>
+</html>
