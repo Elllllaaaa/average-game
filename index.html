@@ -160,7 +160,7 @@ const joinId=params.get('join');
 
 const BANK=[
  ['가볍게 시작하기',['오늘 나의 컨디션은 몇 점?','지금 배고픈 정도는?','오늘 아침 일어나기 얼마나 힘들었나요?','지금 이 순간 집에 가고 싶은 정도는?']],
- ['성향 엿보기',['나는 즉흥형(1) vs 계획형(100)?','올빼미형(1) vs 아침형 인간(100)?','매운 음식을 얼마나 잘 먹나요?','휴일에 집 밖으로 나가고 싶은 정도는?']],
+ ['성향 엿보기',['나는 즉흥형(1) vs 계획형(100)?','올빼미형(1) vs 아침형(100)?','매운 음식을 얼마나 잘 먹나요?','휴일에 집 밖으로 나가고 싶은 정도는?']],
  ['팀·업무 관련',['이번 주 업무 바쁨 지수는?','오늘 회의에 대한 기대감은?','올해 나의 성장 만족도는?','연말 휴가 기대 지수는?']],
  ['웃음 포인트',['지금 내 핸드폰 배터리 잔량은?','올해 산 물건 중 후회 없는 소비 비율은?','나의 길치 정도는?']]
 ];
@@ -168,10 +168,18 @@ const BANK=[
 if(joinId) player(); else host();
 
 /* ============ 진행자 ============ */
+// "A(100) vs B(1)" 형태는 1점 쪽이 앞(왼쪽)에 오도록 바꿈
+function norm(q){
+  q=String(q).replace('아침형 인간(100)','아침형(100)');
+  const m=/^(.*?)(\S+)\(100\)\s*vs\s*(\S+)\(1\)(.*)$/.exec(q);
+  return m?`${m[1]}${m[3]}(1) vs ${m[2]}(100)${m[4]}`:q;
+}
 function host(){
-  let custom=store.get('avg.custom',[]);
-  let picked=store.get('avg.picked',[]);
+  const uniq=a=>[...new Set(a.map(norm))];
+  let custom=uniq(store.get('avg.custom',[]));
+  let picked=uniq(store.get('avg.picked',[]));
   let round=store.get('avg.round',null); // {qs:[], i:0}
+  if(round&&round.qs)round.qs=round.qs.map(norm);
   const answers={}; // qIndex -> {key:{name,score,guess}}
   const conns=new Map(); // peer -> {conn,name}
   let revealed=false, peer=null;
@@ -189,7 +197,7 @@ function host(){
     picked=e.target.checked?[...picked,q]:picked.filter(x=>x!==q);renderSetup();});
   $('groups').addEventListener('click',e=>{const d=e.target.dataset.del;if(d==null)return;e.preventDefault();
     custom=custom.filter(x=>x!==d);picked=picked.filter(x=>x!==d);renderSetup();});
-  const add=()=>{const v=$('newQ').value.trim();if(!v)return;if(!custom.includes(v))custom.push(v);if(!picked.includes(v))picked.push(v);$('newQ').value='';renderSetup();};
+  const add=()=>{const v=norm($('newQ').value.trim());if(!v)return;if(!custom.includes(v))custom.push(v);if(!picked.includes(v))picked.push(v);$('newQ').value='';renderSetup();};
   $('addQ').onclick=add;$('newQ').onkeydown=e=>{if(e.key==='Enter')add()};
   $('clearSel').onclick=()=>{picked=[];renderSetup()};
   $('start').onclick=()=>{round={qs:[...picked],i:0};store.set('avg.round',round);showStage();};
