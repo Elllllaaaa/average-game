@@ -46,8 +46,9 @@ input[type=text],input[type=number]{font:inherit;font-size:16px;padding:10px 12p
 .avgrow{display:flex;align-items:baseline;gap:16px;flex-wrap:wrap}
 .avg.blur{filter:blur(22px);color:var(--soft);user-select:none}
 .avg{transition:filter .6s}
-#chart{display:block;width:100%;height:260px;margin-top:8px}
-#chart text{fill:var(--soft);font:13px "Gowun Dodum",sans-serif}
+#chart,#pChart{display:block;width:100%;height:260px;margin-top:8px}
+#pChart{height:180px}
+#chart text,#pChart text{fill:var(--soft);font:13px "Gowun Dodum",sans-serif}
 .scale{display:flex;justify-content:space-between;font-size:13px;color:var(--soft)}
 .winners{margin-top:16px;text-align:left}
 .winners li{margin:4px 0}
@@ -136,6 +137,8 @@ input[type=range]{width:100%;height:44px;accent-color:var(--pink)}
   <div class="card hide" id="pWait"><h2 style="font-size:28px">진행자가 질문을 열 때까지 기다려 주세요</h2></div>
   <div class="card hide" id="pQ">
     <h2 id="pQText" style="font-size:30px;margin-bottom:16px"></h2>
+    <div class="muted">지금까지 응답 분포 (실시간 · <span id="pN">0</span>명)</div>
+    <svg id="pChart" aria-label="실시간 응답 분포"></svg>
     <div class="muted">내 점수</div>
     <div class="val" id="pVal">50</div>
     <input type="range" id="pScore" min="1" max="100" value="50" aria-label="내 점수"><div class="scale"><span id="lo">1</span><span id="hi">100</span></div>
@@ -143,7 +146,7 @@ input[type=range]{width:100%;height:44px;accent-color:var(--pink)}
     <div class="val" id="gVal" style="font-size:48px;color:var(--soft)">50</div>
     <input type="range" id="pGuess" min="1" max="100" value="50" aria-label="평균 예측">
     <button id="pSend" class="pink" style="width:100%;margin-top:16px">제출</button>
-    <p class="muted hide" id="pSent" style="text-align:center">제출했어요. 다른 사람들을 기다리는 중… (공개 전까지 수정 가능)</p>
+    <p class="muted hide" id="pSent" style="text-align:center">제출했어요. 그래프를 보며 평균 예측을 바꾸고 싶으면 다시 제출하세요. (공개 전까지 수정 가능)</p>
   </div>
   <div class="card hide" id="pDone"><h2 style="font-size:28px">평균이 공개됐어요!</h2><p>발표 화면을 봐주세요.</p></div>
 </section>
@@ -168,6 +171,24 @@ const BANK=[
 ];
 
 if(joinId) player(); else host();
+
+// 실시간 선그래프: 가로 = 점수(10점 구간), 세로 = 인원
+function chart(svg,bins,avg){
+  if(!svg||svg.clientWidth===0)return;
+  const W=svg.clientWidth,H=svg.clientHeight,L=34,R=12,T=14,B=30;
+  const top=Math.max(3,...bins);
+  const X=v=>L+(v-1)/99*(W-L-R), Y=n=>H-B-n/top*(H-T-B);
+  const mids=bins.map((_,k)=>k*10+5.5);
+  const step=top<=6?1:Math.ceil(top/5);
+  let g='';
+  for(let n=0;n<=top;n+=step)g+=`<line x1="${L}" x2="${W-R}" y1="${Y(n)}" y2="${Y(n)}" stroke="#2a4f7a"/><text x="${L-8}" y="${Y(n)+4}" text-anchor="end">${n}</text>`;
+  (W<520?[1,20,40,60,80,100]:[1,10,20,30,40,50,60,70,80,90,100]).forEach(v=>g+=`<text x="${X(v)}" y="${H-8}" text-anchor="middle">${v}</text>`);
+  const pts=mids.map((m,k)=>`${X(m)},${Y(bins[k])}`).join(' ');
+  g+=`<polygon points="${X(mids[0])},${Y(0)} ${pts} ${X(mids[9])},${Y(0)}" fill="#8fd3ff22"/><polyline points="${pts}" fill="none" stroke="#8fd3ff" stroke-width="4" stroke-linejoin="round"/>`;
+  g+=mids.map((m,k)=>`<circle cx="${X(m)}" cy="${Y(bins[k])}" r="${bins[k]?6:3}" fill="#8fd3ff"/>`).join('');
+  if(avg!=null)g+=`<line x1="${X(avg)}" x2="${X(avg)}" y1="${T}" y2="${H-B}" stroke="#ff5c8a" stroke-width="4"/>`;
+  svg.innerHTML=g;
+}
 
 /* ============ 진행자 ============ */
 function host(){
@@ -215,25 +236,11 @@ function host(){
   $('next').onclick=()=>goTo(round.i+1);
 
   const cur=()=>answers[round.i]||(answers[round.i]={});
-  function counts(){$('nAns').textContent=Object.keys(cur()).length;$('nPeople').textContent=Math.max(conns.size,Object.keys(cur()).length);draw();}
-  // 실시간 선그래프: 가로 = 점수(10점 구간), 세로 = 인원
+  function counts(){if(!round)return;$('nAns').textContent=Object.keys(cur()).length;$('nPeople').textContent=Math.max(conns.size,Object.keys(cur()).length);draw();broadcast();}
+  function bins(){const b=Array(10).fill(0);Object.values(cur()).forEach(x=>b[Math.min(9,Math.floor((x.score-1)/10))]++);return b;}
   function draw(){
-    const svg=$('chart');if(!round||svg.clientWidth===0)return;
-    const W=svg.clientWidth,H=svg.clientHeight,L=34,R=12,T=14,B=30;
-    const a=Object.values(cur());
-    const bins=Array(10).fill(0);a.forEach(x=>bins[Math.min(9,Math.floor((x.score-1)/10))]++);
-    const top=Math.max(3,...bins);
-    const X=v=>L+(v-1)/99*(W-L-R), Y=n=>H-B-n/top*(H-T-B);
-    const mids=bins.map((_,k)=>k*10+5.5);
-    const step=top<=6?1:Math.ceil(top/5);
-    let g='';
-    for(let n=0;n<=top;n+=step)g+=`<line x1="${L}" x2="${W-R}" y1="${Y(n)}" y2="${Y(n)}" stroke="#2a4f7a"/><text x="${L-8}" y="${Y(n)+4}" text-anchor="end">${n}</text>`;
-    [1,10,20,30,40,50,60,70,80,90,100].forEach(v=>g+=`<text x="${X(v)}" y="${H-8}" text-anchor="middle">${v}</text>`);
-    const pts=mids.map((m,k)=>`${X(m)},${Y(bins[k])}`).join(' ');
-    g+=`<polygon points="${X(mids[0])},${Y(0)} ${pts} ${X(mids[9])},${Y(0)}" fill="#8fd3ff22"/><polyline points="${pts}" fill="none" stroke="#8fd3ff" stroke-width="4" stroke-linejoin="round"/>`;
-    g+=mids.map((m,k)=>`<circle cx="${X(m)}" cy="${Y(bins[k])}" r="${bins[k]?6:3}" fill="#8fd3ff"/>`).join('');
-    if(revealed&&a.length){const avg=a.reduce((s,x)=>s+x.score,0)/a.length;g+=`<line x1="${X(avg)}" x2="${X(avg)}" y1="${T}" y2="${H-B}" stroke="#ff5c8a" stroke-width="4"/>`;}
-    svg.innerHTML=g;
+    if(!round)return;const a=Object.values(cur());
+    chart($('chart'),bins(),revealed&&a.length?a.reduce((s,x)=>s+x.score,0)/a.length:null);
   }
   const ro=new ResizeObserver(draw);ro.observe($('chart'));
 
@@ -257,7 +264,7 @@ function host(){
     $('mName').value=$('mScore').value=$('mGuess').value='';counts();
   };
 
-  function state(){return round&&!$('stage').classList.contains('hide')?{type:'state',i:round.i,q:round.qs[round.i],revealed}:{type:'state',i:-1}}
+  function state(){return round&&!$('stage').classList.contains('hide')?{type:'state',i:round.i,q:round.qs[round.i],revealed,bins:bins()}:{type:'state',i:-1}}
   function broadcast(){const s=state();for(const {conn} of conns.values())if(conn.open)conn.send(s);}
 
   function startPeer(){
@@ -314,6 +321,8 @@ function player(){
     conn.send({type:'ans',i:st.i,key,name,score:+$('pScore').value,guess:+$('pGuess').value});
     sentFor=st.i;$('pSent').classList.remove('hide');$('pSend').textContent='다시 제출(수정)';
   };
+  function drawP(){if(st.bins){chart($('pChart'),st.bins,null);$('pN').textContent=st.bins.reduce((x,y)=>x+y,0);}}
+  new ResizeObserver(drawP).observe($('pChart'));
   function render(){
     if(!name)return show('pName');
     if(st.i<0)return show('pWait');
@@ -331,7 +340,7 @@ function player(){
     conn.on('data',m=>{
       if(!m||m.type!=='state')return;
       if(m.i!==st.i){$('pSent').classList.add('hide');$('pSend').textContent='제출';$('pScore').value=$('pGuess').value=50;$('pVal').textContent=$('gVal').textContent='50';}
-      st=m;render();
+      st=m;render();drawP();
     });
     conn.on('close',()=>{$('pStatus').textContent='연결이 끊겼어요. 다시 연결 중…';setTimeout(connect,2500);});
   }
