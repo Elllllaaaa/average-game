@@ -44,8 +44,7 @@ input[type=text],input[type=number]{font:inherit;font-size:16px;padding:10px 12p
 .link{font-size:13px;word-break:break-all;color:var(--soft)}
 .count{font-family:"Black Han Sans",sans-serif;font-size:56px;line-height:1}
 .avgrow{display:flex;align-items:baseline;gap:16px;flex-wrap:wrap}
-.avg.blur{filter:blur(22px);color:var(--soft);user-select:none}
-.avg{transition:filter .6s}
+.avg.cover{background:var(--line);color:var(--soft);border-radius:18px;padding:0 .35em;font-size:clamp(70px,11vw,130px);min-width:1.6em;text-align:center}
 #chart{display:block;width:100%;height:260px;margin-top:8px}
 #chart text{fill:var(--soft);font:13px "Gowun Dodum",sans-serif}
 .scale{display:flex;justify-content:space-between;font-size:13px;color:var(--soft)}
@@ -97,7 +96,7 @@ input[type=range]{width:100%;height:44px;accent-color:var(--pink)}
       <div class="reveal" id="reveal" role="button" tabindex="0" aria-label="평균 공개하기">
         <div class="avgrow">
           <span class="muted">전체 평균</span>
-          <span class="avg blur" id="avg">00</span>
+          <span class="avg cover" id="avg">?</span>
           <span class="muted" id="hint">모두 응답하면 클릭해서 공개</span>
         </div>
         <svg id="chart" aria-label="점수별 응답 인원 그래프"></svg>
@@ -208,7 +207,7 @@ function host(){
     $('prev').disabled=round.i===0;
     $('next').textContent=round.i===round.qs.length-1?'마지막 질문':'다음 질문';
     $('next').disabled=round.i===round.qs.length-1;
-    $('avg').textContent='00';$('avg').classList.add('blur');$('hint').classList.remove('hide');$('winners').innerHTML='';$('reveal').classList.remove('open');
+    $('avg').textContent='?';$('avg').classList.add('cover');$('hint').classList.remove('hide');$('winners').innerHTML='';$('reveal').classList.remove('open');
     counts();broadcast();
   }
   $('prev').onclick=()=>goTo(round.i-1);
@@ -242,7 +241,7 @@ function host(){
     if(!a.length||revealed)return;
     revealed=true;
     const avg=a.reduce((s,x)=>s+x.score,0)/a.length;
-    $('avg').textContent=(Math.round(avg*10)/10).toString();$('avg').classList.remove('blur');$('hint').classList.add('hide');draw();
+    $('avg').textContent=(Math.round(avg*10)/10).toString();$('avg').classList.remove('cover');$('hint').classList.add('hide');draw();
     const g=a.filter(x=>x.guess).map(x=>({...x,d:Math.abs(x.guess-avg)})).sort((p,q)=>p.d-q.d).slice(0,3);
     $('winners').innerHTML=g.length?`<div class="muted" style="margin-bottom:4px">평균에 가장 가깝게 맞힌 사람</div>`+g.map((x,k)=>`<li>${['🥇','🥈','🥉'][k]} <b>${esc(x.name)}</b> · 예측 ${x.guess}점 (차이 ${Math.round(x.d*10)/10})</li>`).join(''):'';
     $('reveal').classList.add('open');
